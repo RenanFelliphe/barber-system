@@ -5,7 +5,7 @@ USE barbearia;
 
 Códigos
 Executar -> mysql -u root -p barbearia < prisma/db.sql
-Gerar um novo db.sql -> npx prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script --output prisma/db.sql
+Gerar um novo db.sql -> pnpm db:sql
 
 */
 
