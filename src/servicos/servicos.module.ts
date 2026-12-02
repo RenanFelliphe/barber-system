@@ -6,6 +6,6 @@ import { EmpresasModule } from '../empresas/empresas.module.js';
 @Module({
   controllers: [ServicosController],
   providers: [ServicosService],
-  imports: [EmpresasModule]
+  imports: [EmpresasModule],
 })
-export class ServicosModule { }
+export class ServicosModule {}
