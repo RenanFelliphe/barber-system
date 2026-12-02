@@ -1,13 +1,12 @@
-import { Type } from "class-transformer";
-import { IsInt, Matches } from "class-validator";
+import { Type } from 'class-transformer';
+import { IsInt, Matches } from 'class-validator';
+import { REGEX_DATA } from '../../common/fuso.js';
 
 export class AgendaQueryDto {
-    @Type(() => Number)
-    @IsInt()
-    profissionalId: number;
+  @Type(() => Number)
+  @IsInt({ message: 'profissionalId é obrigatório' })
+  profissionalId: number;
 
-    @Matches(/^\d{4}-\d{2}-\d{2}$/, {
-        message: "data deve estar no formato AAAA-MM-DD",
-    })
-    data: string;
+  @Matches(REGEX_DATA, { message: 'data deve estar no formato AAAA-MM-DD' })
+  data: string;
 }
