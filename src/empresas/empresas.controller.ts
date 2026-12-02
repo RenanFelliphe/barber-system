@@ -1,11 +1,20 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, ParseIntPipe } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  ParseIntPipe,
+  Query,
+} from '@nestjs/common';
 import { EmpresasService } from './empresas.service.js';
 import { CreateEmpresaDto } from './dto/create-empresa.dto.js';
 import { UpdateEmpresaDto } from './dto/update-empresa.dto.js';
 
 @Controller('empresas')
 export class EmpresasController {
-  constructor(private readonly empresasService: EmpresasService) { }
+  constructor(private readonly empresasService: EmpresasService) {}
 
   @Post()
   create(@Body() dto: CreateEmpresaDto) {
@@ -13,8 +22,8 @@ export class EmpresasController {
   }
 
   @Get()
-  findAll() {
-    return this.empresasService.findAll();
+  findAll(@Query('ativas') ativas?: string) {
+    return this.empresasService.findAll(ativas === 'true');
   }
 
   @Get(':id')
