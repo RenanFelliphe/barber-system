@@ -1,115 +1,282 @@
-POST http://localhost:3000/empresas
+# Rotas da API — extensão REST Client (VS Code).
+# Os ids batem com os dados do seed (pnpm db:seed):
+#   empresa 1 = Barbearia Navalha de Ouro | 2 = Barba & Cia | 3 = Corte Fino (inativa)
+#   profissionais 1–3 ativos, 4 inativo | serviços 1–5 ativos, 6 inativo | clientes 1–20
+# Ajuste @data para um dia futuro antes de agendar.
+
+@base = http://localhost:3000
+@empresa = 1
+@data = 2026-12-10
+
+############################################################
+# Empresas (não usam x-empresa-id)
+############################################################
+
+### Listar só as ativas (tela de escolha da empresa)
+GET {{base}}/empresas?ativas=true
+
+### Listar todas
+GET {{base}}/empresas
+
+### Detalhe
+GET {{base}}/empresas/{{empresa}}
+
+### Criar (CNPJ aceita máscara; horário de funcionamento é opcional, padrão 09:00–19:00)
+POST {{base}}/empresas
 Content-Type: application/json
-Test: Daniel
 
 {
     "nome": "Barbearia do Renan",
-    "cnpj": "7Y.G43.BY2/0001-05"
+    "cnpj": "7Y.G43.BY2/0001-05",
+    "telefone": "1130304040",
+    "horaAbertura": "08:30",
+    "horaFechamento": "20:00"
 }
 
-### 
-
-GET http://localhost:3000/empresas
-
-###
-
-POST http://localhost:3000/clientes
+### Editar / desativar (400 se abertura >= fechamento; 409 se CNPJ já existe)
+PATCH {{base}}/empresas/{{empresa}}
 Content-Type: application/json
 
 {
-    "nome": "Daniel",
-    "telefone": "11999999990"
+    "horaFechamento": "19:00"
 }
 
-###
-GET http://localhost:3000/clientes
-Content-Type: application/json
-x-empresa-id: 1
+### Empresa inativa → 400 "Empresa inativa..."
+GET {{base}}/clientes
+x-empresa-id: 3
+
+### Sem header → 400 "Header x-empresa-id é obrigatório"
+GET {{base}}/clientes
+
+############################################################
+# Clientes
+############################################################
+
+### Listar todos (ordem alfabética)
+GET {{base}}/clientes
+x-empresa-id: {{empresa}}
+
+### Buscar por parte do nome ou do telefone (até 20 resultados)
+GET {{base}}/clientes?busca=souza
+x-empresa-id: {{empresa}}
 
 ###
-GET http://localhost:3000/clientes/2
-Content-Type: application/json
-x-empresa-id: 2
+GET {{base}}/clientes?busca=650037
+x-empresa-id: {{empresa}}
 
-###
-PATCH http://localhost:3000/clientes/1
+### Detalhe
+GET {{base}}/clientes/1
+x-empresa-id: {{empresa}}
+
+### Histórico de agendamentos (últimos 20)
+GET {{base}}/clientes/1/agendamentos
+x-empresa-id: {{empresa}}
+
+### Criar (telefone com máscara é aceito e gravado só com dígitos)
+POST {{base}}/clientes
 Content-Type: application/json
-x-empresa-id: 1
+x-empresa-id: {{empresa}}
 
 {
-    "nome": "Hugo Lagrimante"
+    "nome": "Daniel Souza",
+    "telefone": "(11) 99999-0001"
 }
 
-###
-DELETE http://localhost:3000/clientes/1
+### Telefone já usado → 409
+PATCH {{base}}/clientes/2
 Content-Type: application/json
-x-empresa-id: 1
-
-###
-POST http://localhost:3000/profissionais
-Content-Type: application/json
-x-empresa-id: 1
+x-empresa-id: {{empresa}}
 
 {
-    "nome": "Daniel"
+    "telefone": "11987650000"
 }
 
-###
-GET http://localhost:3000/profissionais?ativos=true 
-Content-Type: application/json
-x-empresa-id: 1
+### Excluir cliente com histórico → 409
+DELETE {{base}}/clientes/1
+x-empresa-id: {{empresa}}
 
-###
-PATCH http://localhost:3000/profissionais/6 
+############################################################
+# Profissionais
+############################################################
+
+### Só os ativos (opções de agendamento)
+GET {{base}}/profissionais?ativos=true
+x-empresa-id: {{empresa}}
+
+### Todos
+GET {{base}}/profissionais
+x-empresa-id: {{empresa}}
+
+### Detalhe
+GET {{base}}/profissionais/1
+x-empresa-id: {{empresa}}
+
+### Criar
+POST {{base}}/profissionais
 Content-Type: application/json
-x-empresa-id: 1
+x-empresa-id: {{empresa}}
+
+{
+    "nome": "Felipe"
+}
+
+### Desativar (quem saiu continua no histórico)
+PATCH {{base}}/profissionais/4
+Content-Type: application/json
+x-empresa-id: {{empresa}}
 
 {
     "ativo": false
 }
 
-###
-GET http://localhost:3000/profissionais/7
+### Excluir profissional com histórico → 409 (orienta desativar)
+DELETE {{base}}/profissionais/4
+x-empresa-id: {{empresa}}
+
+############################################################
+# Serviços
+############################################################
+
+### Só os ativos
+GET {{base}}/servicos?ativos=true
+x-empresa-id: {{empresa}}
+
+### Todos
+GET {{base}}/servicos
+x-empresa-id: {{empresa}}
+
+### Detalhe
+GET {{base}}/servicos/1
+x-empresa-id: {{empresa}}
+
+### Criar (preço arredondado para 2 casas)
+POST {{base}}/servicos
 Content-Type: application/json
-x-empresa-id: 1
-
-
----
-
-###
-POST http://localhost:3000/servicos
-Content-Type: application/json
-x-empresa-id: 1
+x-empresa-id: {{empresa}}
 
 {
-    "nome": "Barba",
-    "preco": 40.00,
-    "duracaoMin": 20
+    "nome": "Platinado",
+    "preco": 120.00,
+    "duracaoMin": 90
 }
 
-
-### 
-PATCH http://localhost:3000/servicos/3
+### Mudar preço (agendamentos já marcados mantêm o preço antigo)
+PATCH {{base}}/servicos/1
 Content-Type: application/json
-x-empresa-id: 1
+x-empresa-id: {{empresa}}
 
 {
     "preco": 45.00
 }
 
-###
-GET http://localhost:3000/servicos
+### Desativar
+PATCH {{base}}/servicos/6
 Content-Type: application/json
-x-empresa-id: 1
+x-empresa-id: {{empresa}}
 
-### 
-POST http://localhost:3000/agendamentos
+{
+    "ativo": false
+}
+
+### Excluir serviço já usado → 409
+DELETE {{base}}/servicos/1
+x-empresa-id: {{empresa}}
+
+############################################################
+# Agendamentos
+############################################################
+
+### Horários livres para os serviços escolhidos (todos os profissionais ativos)
+GET {{base}}/agendamentos/horarios-livres?data={{data}}&servicoIds=1,2
+x-empresa-id: {{empresa}}
+
+### Horários livres de um profissional
+GET {{base}}/agendamentos/horarios-livres?data={{data}}&servicoIds=1&profissionalId=1
+x-empresa-id: {{empresa}}
+
+### Horários livres sem conflito com o cliente; ignorarId = agendamento sendo remarcado
+GET {{base}}/agendamentos/horarios-livres?data={{data}}&servicoIds=1,2&clienteId=1&ignorarId=1
+x-empresa-id: {{empresa}}
+
+### Agenda do dia de um profissional
+GET {{base}}/agendamentos/agenda?profissionalId=1&data={{data}}
+x-empresa-id: {{empresa}}
+
+### Listar do dia
+GET {{base}}/agendamentos?data={{data}}
+x-empresa-id: {{empresa}}
+
+### Listar por período, status (um ou vários) e profissional
+GET {{base}}/agendamentos?de=2026-12-01&ate=2026-12-31&status=AGENDADO,FALTOU&profissionalId=1
+x-empresa-id: {{empresa}}
+
+### Pendentes de finalização (AGENDADO com fim no passado)
+GET {{base}}/agendamentos?pendentes=true
+x-empresa-id: {{empresa}}
+
+### Detalhe (com total)
+GET {{base}}/agendamentos/1
+x-empresa-id: {{empresa}}
+
+### Criar
+POST {{base}}/agendamentos
 Content-Type: application/json
-x-empresa-id: 1
+x-empresa-id: {{empresa}}
 
 {
     "clienteId": 2,
     "profissionalId": 1,
-    "inicio": "2026-11-13T21:00:00-03:00",
-    "servicoIds": [2,3]
+    "inicio": "{{data}}T12:00:00-03:00",
+    "servicoIds": [1, 2]
 }
+
+### Conflito com o anterior → 409 "Renan já tem atendimento das 12:00 às 12:50"
+POST {{base}}/agendamentos
+Content-Type: application/json
+x-empresa-id: {{empresa}}
+
+{
+    "clienteId": 3,
+    "profissionalId": 1,
+    "inicio": "{{data}}T12:30:00-03:00",
+    "servicoIds": [2]
+}
+
+### Fora do funcionamento → 400
+POST {{base}}/agendamentos
+Content-Type: application/json
+x-empresa-id: {{empresa}}
+
+{
+    "clienteId": 3,
+    "profissionalId": 1,
+    "inicio": "{{data}}T18:45:00-03:00",
+    "servicoIds": [1]
+}
+
+### Remarcar (horário, profissional e/ou serviços; só AGENDADO)
+PATCH {{base}}/agendamentos/1
+Content-Type: application/json
+x-empresa-id: {{empresa}}
+
+{
+    "inicio": "{{data}}T16:00:00-03:00",
+    "profissionalId": 2
+}
+
+### Finalizar: CONCLUIDO/FALTOU só depois do início; CANCELADO só antes; status final é definitivo
+PATCH {{base}}/agendamentos/1/status
+Content-Type: application/json
+x-empresa-id: {{empresa}}
+
+{
+    "status": "CONCLUIDO"
+}
+
+############################################################
+# Dashboard
+############################################################
+
+### Resumo do dia
+GET {{base}}/dashboard/resumo
+x-empresa-id: {{empresa}}
