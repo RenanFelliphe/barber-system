@@ -13,16 +13,18 @@ datasource db {
 }
 
 model Empresa {
-  id            Int            @id @default(autoincrement())
-  nome          String
-  cnpj          String         @unique
-  telefone      String?
-  ativa         Boolean        @default(true)
-  criadoEm      DateTime       @default(now())
-  clientes      Cliente[]
-  profissionais Profissional[]
-  servicos      Servico[]
-  agendamentos  Agendamento[]
+  id             Int            @id @default(autoincrement())
+  nome           String
+  cnpj           String         @unique
+  telefone       String?
+  ativa          Boolean        @default(true)
+  horaAbertura   String         @default("09:00") @db.VarChar(5)
+  horaFechamento String         @default("19:00") @db.VarChar(5)
+  criadoEm       DateTime       @default(now())
+  clientes       Cliente[]
+  profissionais  Profissional[]
+  servicos       Servico[]
+  agendamentos   Agendamento[]
 
   @@map("empresas")
 }
@@ -56,6 +58,7 @@ model Servico {
   nome         String
   preco        Float
   duracaoMin   Int
+  ativo        Boolean              @default(true)
   empresa      Empresa?             @relation(fields: [empresaId], references: [id])
   empresaId    Int?
   agendamentos AgendamentoServico[]
