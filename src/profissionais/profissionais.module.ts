@@ -8,4 +8,4 @@ import { EmpresasModule } from '../empresas/empresas.module.js';
   providers: [ProfissionaisService],
   imports: [EmpresasModule],
 })
-export class ProfissionaisModule { }
+export class ProfissionaisModule {}
