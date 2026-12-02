@@ -1,3 +1,11 @@
+packages:
+  - web
+
 allowBuilds:
   '@prisma/engines': true
+  esbuild: true
   prisma: true
+
+minimumReleaseAgeExclude:
+  - '@tabler/icons-react@3.55.0'
+  - '@tabler/icons@3.55.0'
