@@ -29,11 +29,9 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ClientesModule,
     ProfissionaisModule,
     ServicosModule,
-    AgendamentosModule
+    AgendamentosModule,
   ],
   controllers: [AppController],
   providers: [AppService],
 })
-
-
-export class AppModule { }
+export class AppModule {}
