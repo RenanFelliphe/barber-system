@@ -94,7 +94,11 @@ export function EmpresaProvider({ children }: { children: ReactNode }) {
         message: `${empresa.nome} não está mais disponível.`,
       });
       sair();
-    } else if (atual && atual.nome !== empresa.nome) {
+    } else if (atual && (
+      atual.nome !== empresa.nome ||
+      atual.horaAbertura !== empresa.horaAbertura ||
+      atual.horaFechamento !== empresa.horaFechamento
+    )) {
       selecionar(atual);
     }
   }, [confirmacao.data, confirmacao.error, empresa, sair, selecionar]);

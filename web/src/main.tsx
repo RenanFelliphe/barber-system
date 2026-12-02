@@ -21,7 +21,14 @@ import './lib/format';
 
 const tema = createTheme({
   primaryColor: 'indigo',
+  primaryShade: 7,
   defaultRadius: 'md',
+  colors: {
+    indigo: [
+      '#f0f2ff', '#e3e7ff', '#c7d0ff', '#a8b5fc', '#8698f8',
+      '#687af0', '#5265e4', '#4354cd', '#3846ac', '#2d3888',
+    ],
+  },
 });
 
 const queryClient = new QueryClient({

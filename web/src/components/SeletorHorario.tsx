@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import {
+  Badge,
   Button,
   Chip,
   Group,
@@ -10,7 +11,8 @@ import {
 } from '@mantine/core';
 import { useHorariosLivres } from '../api/hooks';
 import type { Slot } from '../api/types';
-import { duracao, hora, noFuso } from '../lib/format';
+import { useEmpresaAtual } from '../empresa/EmpresaContext';
+import { duracao, hora, instante, noFuso } from '../lib/format';
 import { Erro, Vazio } from './Estados';
 
 export type HorarioEscolhido = { inicio: string; profissionalId: number };
@@ -21,11 +23,10 @@ const PERIODOS = [
   { nome: 'Noite', ate: 24 },
 ];
 
-/**
- * Mostra só horários em que os serviços cabem inteiros, sem conflito e dentro
- * do funcionamento (a API calcula). Assim o atendente oferece ao cliente
- * apenas o que dá para marcar.
- */
+// Mesmo intervalo usado pela rota de horários livres.
+const INTERVALO_MIN = 15;
+const MINUTO_MS = 60_000;
+
 export function SeletorHorario({
   data,
   servicoIds,
@@ -38,13 +39,14 @@ export function SeletorHorario({
   data: string;
   servicoIds: number[];
   profissionalId: number | null;
-  /** Esconde horários em que o cliente já tem atendimento. */
+  /** Considera conflitos na agenda do cliente. */
   clienteId?: number | null;
   /** Na remarcação: o próprio agendamento não conta como ocupado. */
   ignorarId?: number;
   valor: HorarioEscolhido | null;
   onChange: (valor: HorarioEscolhido | null) => void;
 }) {
+  const { empresa } = useEmpresaAtual();
   const consulta = useHorariosLivres({
     data,
     servicoIds,
@@ -81,11 +83,25 @@ export function SeletorHorario({
   if (consulta.isError) {
     return <Erro erro={consulta.error} tentarNovamente={consulta.refetch} />;
   }
-  if (!slots.length) {
-    return (
-      <Vazio texto="Nenhum horário livre neste dia para esses serviços. Tente outro dia ou outro profissional." />
-    );
-  }
+  const abertura = Date.parse(instante(data, empresa.horaAbertura));
+  const fechamento = Date.parse(instante(data, empresa.horaFechamento));
+  const duracaoMin = consulta.data.duracaoMin;
+  const agora = Date.now();
+  // A grade vem do expediente. A API continua determinando o que pode ser marcado.
+  const livresPorInicio = new Map(slots.map((slot) => [Date.parse(slot.inicio), slot]));
+  const grade = Array.from(
+    { length: Math.ceil((fechamento - abertura) / (INTERVALO_MIN * MINUTO_MS)) },
+    (_, indice) => {
+      const inicio = abertura + indice * INTERVALO_MIN * MINUTO_MS;
+      const slot = inicio > agora ? livresPorInicio.get(inicio) : undefined;
+      const motivo = inicio <= agora
+        ? 'Horário passado'
+        : inicio + duracaoMin * MINUTO_MS > fechamento
+          ? 'Serviço termina após o expediente'
+          : 'Indisponível na agenda';
+      return { inicio: new Date(inicio).toISOString(), slot, motivo };
+    },
+  );
 
   const escolher = (slot: Slot) =>
     onChange({
@@ -103,9 +119,19 @@ export function SeletorHorario({
         Atendimento de {duracao(consulta.data.duracaoMin)} · {slots.length}{' '}
         horários livres
       </Text>
+      <Group gap="xs">
+        <Badge variant="light" color="teal">Disponível</Badge>
+        <Badge variant="light" color="red">Indisponível na agenda</Badge>
+        <Badge variant="light" color="gray">Passado ou fora do expediente</Badge>
+      </Group>
+      {slots.length === 0 && (
+        <Text size="sm" c="dimmed">
+          Nenhum horário livre. Tente outra data ou outro profissional.
+        </Text>
+      )}
 
       {PERIODOS.map((periodo, i) => {
-        const doPeriodo = slots.filter((s) => {
+        const doPeriodo = grade.filter((s) => {
           const h = noFuso(s.inicio).hour();
           return h < periodo.ate && h >= (PERIODOS[i - 1]?.ate ?? 0);
         });
@@ -116,18 +142,46 @@ export function SeletorHorario({
               {periodo.nome}
             </Text>
             <SimpleGrid cols={{ base: 4, sm: 6, lg: 8 }} spacing="xs">
-              {doPeriodo.map((slot) => (
-                <Button
-                  key={slot.inicio}
-                  size="sm"
-                  px={4}
-                  variant={slot.inicio === valor?.inicio ? 'filled' : 'default'}
-                  onClick={() => escolher(slot)}
-                  title={slot.profissionais.map((p) => p.nome).join(', ')}
-                >
-                  {hora(slot.inicio)}
-                </Button>
-              ))}
+              {doPeriodo.map(({ inicio, slot, motivo }) => {
+                const horario = hora(inicio);
+                if (!slot) {
+                  const cor = motivo === 'Indisponível na agenda' ? 'red' : 'gray';
+                  return (
+                    <Button
+                      key={inicio}
+                      size="sm"
+                      px={4}
+                      disabled
+                      aria-label={`${horario} — ${motivo}`}
+                      title={motivo}
+                      style={{
+                        backgroundColor: `var(--mantine-color-${cor}-0)`,
+                        borderColor: `var(--mantine-color-${cor}-2)`,
+                        color: `var(--mantine-color-${cor}-8)`,
+                        opacity: 1,
+                      }}
+                    >
+                      {horario}
+                    </Button>
+                  );
+                }
+
+                const selecionado = slot.inicio === valor?.inicio;
+                return (
+                  <Button
+                    key={inicio}
+                    size="sm"
+                    px={4}
+                    color={selecionado ? undefined : 'teal'}
+                    variant={selecionado ? 'filled' : 'light'}
+                    aria-pressed={selecionado}
+                    onClick={() => escolher(slot)}
+                    title={slot.profissionais.map((p) => p.nome).join(', ')}
+                  >
+                    {horario}
+                  </Button>
+                );
+              })}
             </SimpleGrid>
           </Stack>
         );

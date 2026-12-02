@@ -222,7 +222,12 @@ export function NovoAgendamento() {
         </Grid.Col>
 
         <Grid.Col span={{ base: 12, md: 4 }}>
-          <Card withBorder padding="lg" style={{ position: 'sticky', top: 80 }}>
+          <Card
+            withBorder
+            padding="lg"
+            bg="indigo.0"
+            style={{ position: 'sticky', top: 80, borderColor: 'var(--mantine-color-indigo-2)' }}
+          >
             <Stack gap="sm">
               <Group justify="space-between">
                 <Title order={4}>4. Confirmar</Title>
