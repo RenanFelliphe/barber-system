@@ -1,0 +1,53 @@
+.header,
+.navbar {
+  color: #fff4e7;
+  border-color: #78513c;
+}
+
+.header {
+  background-color: #352219;
+}
+
+.navbar {
+  background-color: #442d22;
+}
+
+.empresa {
+  background-color: #593c2d;
+  color: inherit;
+}
+
+.empresaDetalhe {
+  color: #ead0ba;
+}
+
+.link {
+  border-radius: var(--mantine-radius-sm);
+}
+
+.link:hover {
+  background-color: #593c2d;
+}
+
+.link[data-active],
+.link[data-active]:hover {
+  background-color: #704831;
+  color: #fff4e7;
+  box-shadow: inset 3px 0 #e7a875;
+}
+
+.agendar {
+  --button-bg: #edb58d;
+  --button-hover: #f5c7a5;
+  color: #352219;
+}
+
+.trocar {
+  background-color: transparent;
+  border-color: #a2785e;
+  color: #fff4e7;
+}
+
+.trocar:hover {
+  background-color: #593c2d;
+}

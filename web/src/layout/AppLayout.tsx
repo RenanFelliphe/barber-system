@@ -29,6 +29,7 @@ import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { BannerConexao } from '../components/BannerConexao';
 import { useEmpresa } from '../empresa/EmpresaContext';
 import { cnpj } from '../lib/format';
+import styles from './AppLayout.module.css';
 
 type Item = {
   rotulo: string;
@@ -102,11 +103,19 @@ export function AppLayout() {
       padding="lg"
     >
       <AppShell.Header
+        className={styles.header}
         style={{ borderTop: `4px solid var(--mantine-color-${cor}-6)` }}
       >
         <Group h="100%" px="md" justify="space-between" wrap="nowrap">
           <Group gap="sm" wrap="nowrap">
-            <Burger opened={aberto} onClick={toggle} hiddenFrom="sm" size="sm" />
+            <Burger
+              opened={aberto}
+              onClick={toggle}
+              hiddenFrom="sm"
+              size="sm"
+              color="currentColor"
+              aria-label={aberto ? 'Fechar menu' : 'Abrir menu'}
+            />
             <Text fw={700} visibleFrom="xs">
               💈 Recepção
             </Text>
@@ -122,6 +131,7 @@ export function AppLayout() {
           </Group>
           <Button
             component={Link}
+            className={styles.agendar}
             to="/app/agendamentos/novo"
             leftSection={<IconCalendarPlus size={18} />}
             rightSection={<Kbd size="xs">N</Kbd>}
@@ -131,22 +141,22 @@ export function AppLayout() {
         </Group>
       </AppShell.Header>
 
-      <AppShell.Navbar p="sm">
+      <AppShell.Navbar p="sm" className={styles.navbar}>
         <AppShell.Section>
           <Paper
             p="sm"
             mb="sm"
             radius="md"
-            bg={`${cor}.0`}
+            className={styles.empresa}
             style={{ borderLeft: `4px solid var(--mantine-color-${cor}-6)` }}
           >
-            <Text size="xs" c="dimmed">
+            <Text size="xs" className={styles.empresaDetalhe}>
               Você está operando
             </Text>
             <Text fw={700} lh={1.2}>
               {empresa.nome}
             </Text>
-            <Text size="xs" c="dimmed">
+            <Text size="xs" className={styles.empresaDetalhe}>
               CNPJ {cnpj(empresa.cnpj)} · {empresa.horaAbertura}–{empresa.horaFechamento}
             </Text>
           </Paper>
@@ -157,6 +167,7 @@ export function AppLayout() {
             {MENU.map((item) =>
               item.filhos ? (
                 <NavLink
+                  className={styles.link}
                   key={item.rotulo}
                   label={item.rotulo}
                   leftSection={<item.icone size={18} />}
@@ -165,6 +176,7 @@ export function AppLayout() {
                 >
                   {item.filhos.map((filho) => (
                     <NavLink
+                      className={styles.link}
                       key={filho.para}
                       component={Link}
                       to={filho.para}
@@ -177,6 +189,7 @@ export function AppLayout() {
                 </NavLink>
               ) : (
                 <NavLink
+                  className={styles.link}
                   key={item.rotulo}
                   component={Link}
                   to={item.para!}
@@ -193,7 +206,7 @@ export function AppLayout() {
         <AppShell.Section>
           <Button
             fullWidth
-            variant="default"
+            className={styles.trocar}
             leftSection={<IconArrowsExchange size={18} />}
             onClick={trocarEmpresa}
           >
