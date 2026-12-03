@@ -327,7 +327,8 @@ function EscolherCliente({
   const [busca, setBusca] = useState('');
   const [termo] = useDebouncedValue(busca.trim(), 300);
   const [cadastrando, setCadastrando] = useState(false);
-  const pesquisar = termo.length >= 2;
+  const aguardandoTermo = busca.trim() !== termo;
+  const pesquisar = termo.length >= 2 && !aguardandoTermo;
   const resultados = useClientes(termo, pesquisar);
 
   if (cliente) {
@@ -381,7 +382,7 @@ function EscolherCliente({
         size="md"
         placeholder="Digite parte do nome ou do telefone"
         leftSection={<IconSearch size={18} />}
-        rightSection={resultados.isFetching ? <Loader size="xs" /> : null}
+        rightSection={(aguardandoTermo || resultados.isFetching) ? <Loader size="xs" /> : null}
         value={busca}
         onChange={(e) => setBusca(e.currentTarget.value)}
         onKeyDown={(e) => {
@@ -390,7 +391,7 @@ function EscolherCliente({
         }}
       />
 
-      {resultados.isError && <Erro erro={resultados.error} />}
+      {pesquisar && resultados.isError && <Erro erro={resultados.error} />}
 
       {lista.map((c) => (
         <UnstyledButton key={c.id} onClick={() => onChange(c)}>

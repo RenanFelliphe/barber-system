@@ -26,7 +26,7 @@ import { cnpj, telefone } from '../lib/format';
 /** Primeira tela (fixa na demanda): escolher qual barbearia será operada. */
 export function EscolhaEmpresa() {
   const empresas = useEmpresasAtivas();
-  const { empresa: ultima, selecionar } = useEmpresa();
+  const { ultimaEmpresaId, selecionar } = useEmpresa();
   const navigate = useNavigate();
   const [cadastrando, setCadastrando] = useState(false);
 
@@ -79,7 +79,7 @@ export function EscolhaEmpresa() {
                               {empresa.nome}
                             </Text>
                           </Group>
-                          {ultima?.id === empresa.id && (
+                          {ultimaEmpresaId === empresa.id && (
                             <Badge color={cor} variant="light">
                               Última usada
                             </Badge>

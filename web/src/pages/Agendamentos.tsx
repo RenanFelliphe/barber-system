@@ -199,9 +199,18 @@ export function Agendamentos() {
                       )}
                     </Table.Td>
                     <Table.Td>
-                      <Text size="sm" fw={500}>
-                        {a.cliente?.nome}
-                      </Text>
+                      <Button
+                        size="compact-sm"
+                        variant="subtle"
+                        px={0}
+                        aria-label={`Abrir agendamento de ${a.cliente?.nome ?? 'cliente'} às ${hora(a.inicio)}`}
+                        onClick={(evento) => {
+                          evento.stopPropagation();
+                          alterar({ id: String(a.id) });
+                        }}
+                      >
+                        {a.cliente?.nome ?? 'Cliente'}
+                      </Button>
                       {a.cliente && (
                         <Text size="xs" c="dimmed">
                           {telefone(a.cliente.telefone)}

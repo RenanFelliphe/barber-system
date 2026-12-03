@@ -7,6 +7,7 @@ import {
 import { CreateEmpresaDto } from './dto/create-empresa.dto.js';
 import { UpdateEmpresaDto } from './dto/update-empresa.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import type { Prisma } from '../generated/prisma/client.js';
 
 const HORA_ABERTURA_PADRAO = '09:00';
 const HORA_FECHAMENTO_PADRAO = '19:00';
@@ -32,8 +33,8 @@ export class EmpresasService {
     });
   }
 
-  async findOne(id: number) {
-    const empresa = await this.prisma.empresa.findUnique({
+  async findOne(id: number, db: Prisma.TransactionClient = this.prisma) {
+    const empresa = await db.empresa.findUnique({
       where: { id },
     });
 
@@ -58,8 +59,11 @@ export class EmpresasService {
     return this.prisma.empresa.update({ where: { id }, data: dto });
   }
 
-  async validarEmpresaAtiva(id: number) {
-    const empresa = await this.findOne(id);
+  async validarEmpresaAtiva(
+    id: number,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
+    const empresa = await this.findOne(id, db);
     if (!empresa.ativa) {
       throw new BadRequestException(
         'Empresa inativa. Escolha outra empresa para continuar',

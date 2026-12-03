@@ -367,6 +367,22 @@ describe('Agendamento: conflitos e horário', () => {
       .expect(200);
   });
 
+  it('aceita apenas uma reserva quando dois atendentes confirmam o mesmo horário', async () => {
+    const e = api(empresaB);
+    const dados = {
+      profissionalId: outroProfissional.id,
+      servicoIds: [c.barba.id],
+      inicio: as('16:00'),
+    };
+
+    const respostas = await Promise.all(
+      [c.cliente.id, outroCliente.id].map((clienteId) =>
+        e.post('/agendamentos', { ...dados, clienteId }),
+      ),
+    );
+    expect(respostas.map((res) => res.status).sort()).toEqual([201, 409]);
+  });
+
   it('remarcação mantém o preço combinado dos serviços que já estavam', async () => {
     const e = api(empresaB);
     const agendamento = (
@@ -401,6 +417,42 @@ describe('Agendamento: conflitos e horário', () => {
     expect(precos[c.barba.id]).toBe(25);
     expect(res.body.total).toBe(65);
     expect(res.body.fim).toBe(as('15:50'));
+  });
+  it('remarca com o serviço original desativado e preserva a duração reservada', async () => {
+    const e = api(empresaB);
+    const marcado = (
+      await e
+        .post('/agendamentos', {
+          clienteId: outroCliente.id,
+          profissionalId: outroProfissional.id,
+          servicoIds: [c.corte.id],
+          inicio: as('17:00'),
+        })
+        .expect(201)
+    ).body;
+
+    await e
+      .patch(`/servicos/${c.corte.id}`, { ativo: false, duracaoMin: 60 })
+      .expect(200);
+    const consulta = `/agendamentos/horarios-livres?data=${amanha}&servicoIds=${c.corte.id}&profissionalId=${outroProfissional.id}`;
+    await e.get(consulta).expect(400);
+
+    const horarios = (
+      await e.get(`${consulta}&ignorarId=${marcado.id}`).expect(200)
+    ).body;
+    expect(horarios.duracaoMin).toBe(30);
+    expect(horarios.slots).toContainEqual(
+      expect.objectContaining({
+        inicio: as('18:30'),
+        fim: as('19:00'),
+      }),
+    );
+
+    const remarcado = await e
+      .patch(`/agendamentos/${marcado.id}`, { inicio: as('18:30') })
+      .expect(200);
+    expect(remarcado.body.fim).toBe(as('19:00'));
+    expect(remarcado.body.total).toBe(marcado.total);
   });
 });
 
@@ -467,6 +519,11 @@ describe('Agendamento: transições de status', () => {
     const e = api(empresaA);
     const pendente = await criarNoPassado(60);
     const emAndamento = await criarNoPassado(10);
+
+    const remarcacao = await e
+      .patch(`/agendamentos/${emAndamento.id}`, { inicio: as('17:00') })
+      .expect(400);
+    expect(remarcacao.body.message).toMatch(/já começou/);
 
     const pendentes = await e.get('/agendamentos?pendentes=true').expect(200);
     const ids = pendentes.body.map((a: { id: number }) => a.id);

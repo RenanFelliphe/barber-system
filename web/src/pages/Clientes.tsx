@@ -38,7 +38,8 @@ export function Clientes() {
   const [params, setParams] = useSearchParams();
   const [busca, setBusca] = useState('');
   const [termo] = useDebouncedValue(busca.trim(), 300);
-  const clientes = useClientes(termo);
+  const aguardandoTermo = busca.trim() !== termo;
+  const clientes = useClientes(termo, !aguardandoTermo);
   const excluir = useExcluirCliente();
   const confirmar = useConfirmar();
 
@@ -83,13 +84,13 @@ export function Clientes() {
         autoFocus
         placeholder="Buscar por parte do nome ou do telefone"
         leftSection={<IconSearch size={18} />}
-        rightSection={clientes.isFetching ? <Loader size="xs" /> : null}
+        rightSection={aguardandoTermo || clientes.isFetching ? <Loader size="xs" /> : null}
         value={busca}
         onChange={(e) => setBusca(e.currentTarget.value)}
       />
 
       <Card withBorder padding={0}>
-        {clientes.isPending ? (
+        {aguardandoTermo || clientes.isPending ? (
           <Carregando />
         ) : clientes.isError ? (
           <Erro erro={clientes.error} tentarNovamente={clientes.refetch} />

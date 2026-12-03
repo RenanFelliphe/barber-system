@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Anchor,
@@ -79,10 +80,7 @@ function Detalhe({ agendamento: a }: { agendamento: Agendamento }) {
   const [remarcando, setRemarcando] = useState(false);
   const { finalizar, gravando, ocupado } = useFinalizarComConfirmacao();
   const acoes = acoesPermitidas(a);
-  const duracaoTotal = a.servicos.reduce(
-    (soma, s) => soma + (s.servico?.duracaoMin ?? 0),
-    0,
-  );
+  const duracaoReservada = (Date.parse(a.fim) - Date.parse(a.inicio)) / 60_000;
 
   return (
     <Stack gap="md">
@@ -97,6 +95,9 @@ function Detalhe({ agendamento: a }: { agendamento: Agendamento }) {
         </Stack>
         <StatusBadge agendamento={a} />
       </Group>
+      <Text size="sm" c="dimmed">
+        Duração reservada: {duracao(duracaoReservada)}
+      </Text>
 
       {ehPendente(a) && (
         <Alert color="red" variant="light" title="Pendente de finalização">
@@ -127,7 +128,6 @@ function Detalhe({ agendamento: a }: { agendamento: Agendamento }) {
         <Table.Thead>
           <Table.Tr>
             <Table.Th>Serviço</Table.Th>
-            <Table.Th>Duração</Table.Th>
             <Table.Th ta="right">Preço combinado</Table.Th>
           </Table.Tr>
         </Table.Thead>
@@ -135,15 +135,11 @@ function Detalhe({ agendamento: a }: { agendamento: Agendamento }) {
           {a.servicos.map((s) => (
             <Table.Tr key={s.servicoId}>
               <Table.Td>{s.servico?.nome ?? 'Serviço removido'}</Table.Td>
-              <Table.Td>
-                {s.servico ? duracao(s.servico.duracaoMin) : '—'}
-              </Table.Td>
               <Table.Td ta="right">{dinheiro(s.precoCobrado)}</Table.Td>
             </Table.Tr>
           ))}
           <Table.Tr>
             <Table.Td fw={700}>Total</Table.Td>
-            <Table.Td fw={700}>{duracao(duracaoTotal)}</Table.Td>
             <Table.Td ta="right" fw={700}>
               {dinheiro(a.total)}
             </Table.Td>
@@ -228,6 +224,7 @@ function Remarcar({
   onFechar: () => void;
 }) {
   const remarcar = useRemarcarAgendamento();
+  const queryClient = useQueryClient();
   const profissionais = useProfissionais(true);
   const servicos = useServicos(false);
 
@@ -243,7 +240,7 @@ function Remarcar({
   // Serviços ativos + os que já estão no agendamento (mesmo se desativados depois).
   const opcoesServicos = (servicos.data ?? [])
     .filter((s) => s.ativo || a.servicos.some((x) => x.servicoId === s.id))
-    .map((s) => ({ value: String(s.id), label: `${s.nome} (${duracao(s.duracaoMin)})` }));
+    .map((s) => ({ value: String(s.id), label: s.nome }));
 
   const salvar = () => {
     if (!horario) return;
@@ -254,7 +251,13 @@ function Remarcar({
         profissionalId: horario.profissionalId,
         servicoIds,
       },
-      { onSuccess: onFechar, onError: () => setHorario(null) },
+      {
+        onSuccess: onFechar,
+        onError: () => {
+          setHorario(null);
+          queryClient.invalidateQueries({ queryKey: ['horarios'] });
+        },
+      },
     );
   };
 
@@ -263,7 +266,7 @@ function Remarcar({
       <Title order={5}>Remarcar</Title>
       <Text size="xs" c="dimmed">
         Horário atual: {hora(a.inicio)} com {a.profissional?.nome}. Serviços que
-        já estavam mantêm o preço combinado.
+        já estavam mantêm o preço combinado. Com os mesmos serviços, a duração reservada é mantida.
       </Text>
       <Group grow align="flex-start">
         <TextInput

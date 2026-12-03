@@ -24,12 +24,14 @@ export type EmpresaAtual = Pick<
 >;
 
 const CHAVE = 'barbearia.empresa';
+const CHAVE_ULTIMA = 'barbearia.empresa.ultima';
 const CORES = ['teal', 'grape', 'orange', 'indigo', 'pink', 'cyan', 'lime', 'red'];
 
 export const corDaEmpresa = (id: number) => CORES[(id - 1) % CORES.length];
 
 type Contexto = {
   empresa: EmpresaAtual | null;
+  ultimaEmpresaId: number | null;
   cor: string;
   selecionar: (empresa: EmpresaAtual) => void;
   sair: () => void;
@@ -57,22 +59,34 @@ const resumir = (e: EmpresaAtual): EmpresaAtual => ({
 
 export function EmpresaProvider({ children }: { children: ReactNode }) {
   const [empresa, setEmpresa] = useState<EmpresaAtual | null>(lerSalva);
+  const [ultimaEmpresaId, setUltimaEmpresaId] = useState(() => {
+    try {
+      return Number(localStorage.getItem(CHAVE_ULTIMA)) || empresa?.id || null;
+    } catch {
+      return empresa?.id ?? null;
+    }
+  });
   const queryClient = useQueryClient();
 
   const selecionar = useCallback((nova: EmpresaAtual) => {
     const dados = resumir(nova);
     localStorage.setItem(CHAVE, JSON.stringify(dados));
+    localStorage.setItem(CHAVE_ULTIMA, String(dados.id));
     setEmpresa(dados);
+    setUltimaEmpresaId(dados.id);
   }, []);
 
   const sair = useCallback(() => {
+    if (ultimaEmpresaId !== null) {
+      localStorage.setItem(CHAVE_ULTIMA, String(ultimaEmpresaId));
+    }
     localStorage.removeItem(CHAVE);
     setEmpresa(null);
     // Nada da empresa anterior pode aparecer na próxima.
     queryClient.removeQueries({
       predicate: (q) => q.queryKey[0] !== 'empresas',
     });
-  }, [queryClient]);
+  }, [queryClient, ultimaEmpresaId]);
 
   // Confere na API se a empresa salva ainda existe e está ativa.
   const confirmacao = useQuery({
@@ -106,11 +120,12 @@ export function EmpresaProvider({ children }: { children: ReactNode }) {
   const valor = useMemo(
     () => ({
       empresa,
+      ultimaEmpresaId,
       cor: empresa ? corDaEmpresa(empresa.id) : 'gray',
       selecionar,
       sair,
     }),
-    [empresa, selecionar, sair],
+    [empresa, ultimaEmpresaId, selecionar, sair],
   );
 
   return (

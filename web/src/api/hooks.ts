@@ -1,5 +1,4 @@
 import {
-  keepPreviousData,
   useMutation,
   useQuery,
   useQueryClient,
@@ -79,7 +78,6 @@ export function useAgendamentos(
     queryKey: ['agendamentos', empresaId, filtros],
     queryFn: () =>
       api.get<Agendamento[]>(`/agendamentos${qs(filtros)}`, { empresaId }),
-    placeholderData: keepPreviousData,
     refetchInterval: opcoes.atualizar ? ATUALIZAR_DASHBOARD_MS : undefined,
   });
 }
@@ -119,7 +117,6 @@ export function useClientes(busca: string, habilitado = true) {
     queryKey: ['clientes', empresaId, busca],
     queryFn: () =>
       api.get<Cliente[]>(`/clientes${qs({ busca })}`, { empresaId }),
-    placeholderData: keepPreviousData,
     enabled: habilitado,
   });
 }

@@ -59,24 +59,26 @@ export class AgendamentosService {
   ) {}
 
   async create(empresaId: number, dto: CreateAgendamentoDto) {
-    const empresa = await this.empresas.validarEmpresaAtiva(empresaId);
-
-    const inicio = new Date(dto.inicio);
-    this.validaFuturo(inicio);
-
-    await this.validaCliente(empresaId, dto.clienteId);
-    const profissional = await this.validaProfissional(
-      empresaId,
-      dto.profissionalId,
-    );
-    const servicos = await this.carregaServicos(empresaId, dto.servicoIds);
-
-    const fim = somarMinutos(inicio, duracaoTotal(servicos));
-    this.validaFuncionamento(empresa, inicio, fim);
-
-    // Checar conflito e gravar juntos reduz a chance de dois atendentes
-    // marcarem o mesmo horário ao mesmo tempo.
     const agendamento = await this.prisma.$transaction(async (tx) => {
+      const empresa = await this.bloquearAgenda(tx, empresaId);
+      const inicio = new Date(dto.inicio);
+      this.validaFuturo(inicio);
+
+      await this.validaCliente(empresaId, dto.clienteId, tx);
+      const profissional = await this.validaProfissional(
+        empresaId,
+        dto.profissionalId,
+        tx,
+      );
+      const servicos = await this.carregaServicos(
+        empresaId,
+        dto.servicoIds,
+        [],
+        tx,
+      );
+      const fim = somarMinutos(inicio, duracaoTotal(servicos));
+      this.validaFuncionamento(empresa, inicio, fim);
+
       await this.validaConflitos(tx, {
         empresaId,
         profissional,
@@ -155,36 +157,33 @@ export class AgendamentosService {
    * - CANCELADO só antes do início.
    */
   async atualizarStatus(empresaId: number, id: number, dto: UpdateStatusDto) {
-    await this.empresas.validarEmpresaAtiva(empresaId);
-    const agendamento = await this.buscaAgendamento(empresaId, id);
-    this.validaAindaAgendado(agendamento);
+    const atualizado = await this.prisma.$transaction(async (tx) => {
+      await this.bloquearAgenda(tx, empresaId);
+      const agendamento = await this.buscaAgendamento(empresaId, id, tx);
+      this.validaAindaAgendado(agendamento);
 
-    const jaComecou = new Date() >= agendamento.inicio;
+      const jaComecou = new Date() >= agendamento.inicio;
 
-    if (dto.status === 'CANCELADO' && jaComecou) {
-      throw new BadRequestException(
-        `O atendimento já começou (${dataHora(agendamento.inicio)}) e não pode ser cancelado. Registre como concluído ou falta`,
-      );
-    }
+      if (dto.status === 'CANCELADO' && jaComecou) {
+        throw new BadRequestException(
+          `O atendimento já começou (${dataHora(agendamento.inicio)}) e não pode ser cancelado. Registre como concluído ou falta`,
+        );
+      }
 
-    if (dto.status !== 'CANCELADO' && !jaComecou) {
-      throw new BadRequestException(
-        `Só é possível registrar ${ROTULO_STATUS[dto.status]} depois do início do atendimento (${dataHora(agendamento.inicio)}). Para desmarcar, cancele o agendamento`,
-      );
-    }
+      if (dto.status !== 'CANCELADO' && !jaComecou) {
+        throw new BadRequestException(
+          `Só é possível registrar ${ROTULO_STATUS[dto.status]} depois do início do atendimento (${dataHora(agendamento.inicio)}). Para desmarcar, cancele o agendamento`,
+        );
+      }
 
-    const { count } = await this.prisma.agendamento.updateMany({
-      where: { id, empresaId, status: 'AGENDADO' },
-      data: { status: dto.status },
+      return tx.agendamento.update({
+        where: { id, empresaId },
+        data: { status: dto.status },
+        include: DETALHES,
+      });
     });
 
-    if (count === 0) {
-      throw new ConflictException(
-        'Este agendamento acabou de ser finalizado por outra pessoa. Atualize a tela',
-      );
-    }
-
-    return this.findOne(empresaId, id);
+    return comTotal(atualizado);
   }
 
   /**
@@ -193,8 +192,6 @@ export class AgendamentosService {
    * com o preço atual.
    */
   async remarcar(empresaId: number, id: number, dto: RemarcarAgendamentoDto) {
-    const empresa = await this.empresas.validarEmpresaAtiva(empresaId);
-
     if (
       dto.inicio === undefined &&
       dto.profissionalId === undefined &&
@@ -205,30 +202,33 @@ export class AgendamentosService {
       );
     }
 
-    const atual = await this.buscaAgendamento(empresaId, id);
-    this.validaAindaAgendado(atual);
-
-    const inicio = dto.inicio ? new Date(dto.inicio) : atual.inicio;
-    this.validaFuturo(inicio);
-
-    const profissional = await this.validaProfissional(
-      empresaId,
-      dto.profissionalId ?? atual.profissionalId!,
-    );
-
-    const precosAtuais = new Map(
-      atual.servicos.map((s) => [s.servicoId, s.precoCobrado]),
-    );
-    const servicoIds = dto.servicoIds ?? [...precosAtuais.keys()];
-    // Um serviço desativado depois de marcado pode continuar no agendamento.
-    const servicos = await this.carregaServicos(empresaId, servicoIds, [
-      ...precosAtuais.keys(),
-    ]);
-
-    const fim = somarMinutos(inicio, duracaoTotal(servicos));
-    this.validaFuncionamento(empresa, inicio, fim);
-
     const agendamento = await this.prisma.$transaction(async (tx) => {
+      const empresa = await this.bloquearAgenda(tx, empresaId);
+      const atual = await this.buscaAgendamento(empresaId, id, tx);
+      this.validaRemarcacao(atual);
+
+      const inicio = dto.inicio ? new Date(dto.inicio) : atual.inicio;
+      this.validaFuturo(inicio);
+
+      const profissional = await this.validaProfissional(
+        empresaId,
+        dto.profissionalId ?? atual.profissionalId!,
+        tx,
+      );
+
+      const precosAtuais = new Map(
+        atual.servicos.map((s) => [s.servicoId, s.precoCobrado]),
+      );
+      const servicoIds = dto.servicoIds ?? [...precosAtuais.keys()];
+      const { servicos, duracaoMin } = await this.servicosDaReserva(
+        empresaId,
+        servicoIds,
+        atual,
+        tx,
+      );
+      const fim = somarMinutos(inicio, duracaoMin);
+      this.validaFuncionamento(empresa, inicio, fim);
+
       await this.validaConflitos(tx, {
         empresaId,
         profissional,
@@ -267,8 +267,17 @@ export class AgendamentosService {
    */
   async horariosLivres(empresaId: number, query: HorariosLivresQueryDto) {
     const empresa = await this.empresas.validarEmpresaAtiva(empresaId);
-    const servicos = await this.carregaServicos(empresaId, query.servicoIds);
-    const duracaoMin = duracaoTotal(servicos);
+    const { ignorarId } = query;
+    const atual = ignorarId
+      ? await this.buscaAgendamento(empresaId, ignorarId)
+      : undefined;
+    if (atual) this.validaRemarcacao(atual);
+
+    const { duracaoMin } = await this.servicosDaReserva(
+      empresaId,
+      query.servicoIds,
+      atual,
+    );
 
     const profissionais = query.profissionalId
       ? [await this.validaProfissional(empresaId, query.profissionalId)]
@@ -280,7 +289,7 @@ export class AgendamentosService {
     const abertura = naData(query.data, empresa.horaAbertura);
     const fechamento = naData(query.data, empresa.horaFechamento);
 
-    const { clienteId, ignorarId } = query;
+    const clienteId = atual ? atual.clienteId : query.clienteId;
     const ocupados = await this.prisma.agendamento.findMany({
       where: {
         empresaId,
@@ -424,8 +433,21 @@ export class AgendamentosService {
   // Validações reaproveitadas por criação, remarcação e horários livres
   // ---------------------------------------------------------------------------
 
-  private async buscaAgendamento(empresaId: number, id: number) {
-    const agendamento = await this.prisma.agendamento.findFirst({
+  private async bloquearAgenda(
+    tx: Prisma.TransactionClient,
+    empresaId: number,
+  ) {
+    // Serializa as gravações da mesma agenda antes de consultar os conflitos.
+    await tx.$queryRaw`SELECT id FROM empresas WHERE id = ${empresaId} FOR UPDATE`;
+    return this.empresas.validarEmpresaAtiva(empresaId, tx);
+  }
+
+  private async buscaAgendamento(
+    empresaId: number,
+    id: number,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
+    const agendamento = await db.agendamento.findFirst({
       where: { id, empresaId },
       include: DETALHES,
     });
@@ -443,6 +465,15 @@ export class AgendamentosService {
         ROTULO_STATUS[agendamento.status as keyof typeof ROTULO_STATUS];
       throw new ConflictException(
         `Agendamento já finalizado como ${rotulo}. Um status final não pode ser alterado`,
+      );
+    }
+  }
+
+  private validaRemarcacao(agendamento: { status: string; inicio: Date }) {
+    this.validaAindaAgendado(agendamento);
+    if (agendamento.inicio <= new Date()) {
+      throw new BadRequestException(
+        'O atendimento já começou e não pode ser remarcado',
       );
     }
   }
@@ -468,8 +499,12 @@ export class AgendamentosService {
     }
   }
 
-  private async validaCliente(empresaId: number, id: number) {
-    const cliente = await this.prisma.cliente.findFirst({
+  private async validaCliente(
+    empresaId: number,
+    id: number,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
+    const cliente = await db.cliente.findFirst({
       where: { id, empresaId },
     });
 
@@ -480,8 +515,12 @@ export class AgendamentosService {
     return cliente;
   }
 
-  private async validaProfissional(empresaId: number, id: number) {
-    const profissional = await this.prisma.profissional.findFirst({
+  private async validaProfissional(
+    empresaId: number,
+    id: number,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
+    const profissional = await db.profissional.findFirst({
       where: { id, empresaId },
     });
 
@@ -498,13 +537,37 @@ export class AgendamentosService {
     return profissional;
   }
 
+  private async servicosDaReserva(
+    empresaId: number,
+    ids: number[],
+    atual?: { inicio: Date; fim: Date; servicos: { servicoId: number }[] },
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
+    const anteriores = new Set(atual?.servicos.map((s) => s.servicoId));
+    const servicos = await this.carregaServicos(
+      empresaId,
+      ids,
+      [...anteriores],
+      db,
+    );
+    const mesmosServicos =
+      atual &&
+      ids.length === anteriores.size &&
+      ids.every((id) => anteriores.has(id));
+    const duracaoMin = mesmosServicos
+      ? (+atual.fim - +atual.inicio) / 60_000
+      : duracaoTotal(servicos);
+    return { servicos, duracaoMin };
+  }
+
   /** `inativosPermitidos`: serviços que já estavam no agendamento sendo remarcado. */
   private async carregaServicos(
     empresaId: number,
     ids: number[],
     inativosPermitidos: number[] = [],
+    db: Prisma.TransactionClient = this.prisma,
   ) {
-    const servicos = await this.prisma.servico.findMany({
+    const servicos = await db.servico.findMany({
       where: { empresaId, id: { in: ids } },
     });
 

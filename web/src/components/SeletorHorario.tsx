@@ -68,6 +68,9 @@ export function SeletorHorario({
     if (!aindaLivre) onChange(null);
   }, [valor, escolhido, consulta.isFetching, consulta.data, onChange]);
 
+  if (!data) {
+    return <Vazio texto="Escolha o dia para ver os horários livres." />;
+  }
   if (!servicoIds.length) {
     return <Vazio texto="Escolha os serviços para ver os horários livres." />;
   }
