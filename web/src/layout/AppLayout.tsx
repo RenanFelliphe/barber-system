@@ -1,11 +1,8 @@
 import {
   AppShell,
-  Badge,
   Box,
   Burger,
   Button,
-  Group,
-  Kbd,
   NavLink,
   Paper,
   ScrollArea,
@@ -15,7 +12,6 @@ import {
 import { useDisclosure, useHotkeys } from '@mantine/hooks';
 import {
   IconArrowsExchange,
-  IconBuildingStore,
   IconCalendarEvent,
   IconCalendarPlus,
   IconLayoutDashboard,
@@ -77,7 +73,7 @@ const MENU: Item[] = [
 
 export function AppLayout() {
   const { empresa, cor, sair } = useEmpresa();
-  const [aberto, { toggle, close }] = useDisclosure();
+  const [aberto, { open, close }] = useDisclosure();
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
 
@@ -98,51 +94,20 @@ export function AppLayout() {
 
   return (
     <AppShell
-      header={{ height: 60 }}
       navbar={{ width: 260, breakpoint: 'sm', collapsed: { mobile: !aberto } }}
       padding="lg"
     >
-      <AppShell.Header
-        className={styles.header}
-        style={{ borderTop: `4px solid var(--mantine-color-${cor}-6)` }}
-      >
-        <Group h="100%" px="md" justify="space-between" wrap="nowrap">
-          <Group gap="sm" wrap="nowrap">
-            <Burger
-              opened={aberto}
-              onClick={toggle}
-              hiddenFrom="sm"
-              size="sm"
-              color="currentColor"
-              aria-label={aberto ? 'Fechar menu' : 'Abrir menu'}
-            />
-            <Text fw={700} visibleFrom="xs">
-              💈 Recepção
-            </Text>
-            <Badge
-              size="lg"
-              color={cor}
-              variant="light"
-              leftSection={<IconBuildingStore size={14} />}
-              style={{ textTransform: 'none' }}
-            >
-              {empresa.nome}
-            </Badge>
-          </Group>
-          <Button
-            component={Link}
-            className={styles.agendar}
-            to="/app/agendamentos/novo"
-            leftSection={<IconCalendarPlus size={18} />}
-            rightSection={<Kbd size="xs">N</Kbd>}
-          >
-            Novo agendamento
-          </Button>
-        </Group>
-      </AppShell.Header>
-
       <AppShell.Navbar p="sm" className={styles.navbar}>
         <AppShell.Section>
+          <Burger
+            opened={aberto}
+            onClick={close}
+            hiddenFrom="sm"
+            size="sm"
+            mb="sm"
+            color="currentColor"
+            aria-label="Fechar menu"
+          />
           <Paper
             p="sm"
             mb="sm"
@@ -219,6 +184,15 @@ export function AppLayout() {
         <Box mx="-lg" mt="-lg" mb="lg">
           <BannerConexao />
         </Box>
+        <Burger
+          opened={aberto}
+          onClick={open}
+          hiddenFrom="sm"
+          size="sm"
+          mb="sm"
+          aria-label="Abrir menu"
+          aria-expanded={aberto}
+        />
         <Outlet />
       </AppShell.Main>
     </AppShell>

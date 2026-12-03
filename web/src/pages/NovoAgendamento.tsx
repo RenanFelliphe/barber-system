@@ -9,6 +9,7 @@ import {
   Group,
   Loader,
   Paper,
+  ScrollArea,
   Select,
   Stack,
   Text,
@@ -226,7 +227,7 @@ export function NovoAgendamento() {
             withBorder
             padding="lg"
             bg="indigo.0"
-            style={{ position: 'sticky', top: 80, borderColor: 'var(--mantine-color-indigo-2)' }}
+            style={{ position: 'sticky', top: 'var(--mantine-spacing-lg)', borderColor: 'var(--mantine-color-indigo-2)' }}
           >
             <Stack gap="sm">
               <Group justify="space-between">
@@ -316,7 +317,7 @@ function Linha({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   );
 }
 
-/** Busca por parte do nome ou do telefone; sem resultado, cadastra ali mesmo. */
+/** Lista clientes ao focar e filtra por nome ou telefone conforme a digitação. */
 function EscolherCliente({
   cliente,
   onChange,
@@ -327,9 +328,16 @@ function EscolherCliente({
   const [busca, setBusca] = useState('');
   const [termo] = useDebouncedValue(busca.trim(), 300);
   const [cadastrando, setCadastrando] = useState(false);
+  const [listaAberta, setListaAberta] = useState(false);
   const aguardandoTermo = busca.trim() !== termo;
-  const pesquisar = termo.length >= 2 && !aguardandoTermo;
-  const resultados = useClientes(termo, pesquisar);
+  const consultar = listaAberta && !aguardandoTermo && !cliente && !cadastrando;
+  const resultados = useClientes(termo, consultar);
+
+  const escolher = (escolhido: Cliente) => {
+    setBusca('');
+    setListaAberta(false);
+    onChange(escolhido);
+  };
 
   if (cliente) {
     return (
@@ -344,7 +352,11 @@ function EscolherCliente({
           <Button
             variant="subtle"
             leftSection={<IconX size={14} />}
-            onClick={() => onChange(null)}
+            onClick={() => {
+              setBusca('');
+              setListaAberta(false);
+              onChange(null);
+            }}
           >
             Trocar
           </Button>
@@ -366,55 +378,79 @@ function EscolherCliente({
           onCancelar={() => setCadastrando(false)}
           onSalvo={(novo) => {
             setCadastrando(false);
-            onChange(novo);
+            escolher(novo);
           }}
         />
       </Paper>
     );
   }
 
-  const lista = pesquisar ? (resultados.data ?? []) : [];
+  const lista = consultar ? (resultados.data ?? []) : [];
+  const carregando = listaAberta && (aguardandoTermo || resultados.isPending);
+  const semResultados = consultar && resultados.isSuccess && !lista.length;
 
   return (
-    <Stack gap="xs">
+    <Stack
+      gap="xs"
+      onBlur={(evento) => {
+        if (!evento.currentTarget.contains(evento.relatedTarget)) {
+          setListaAberta(false);
+        }
+      }}
+    >
       <TextInput
-        autoFocus
         size="md"
+        aria-label="Buscar cliente"
         placeholder="Digite parte do nome ou do telefone"
         leftSection={<IconSearch size={18} />}
-        rightSection={(aguardandoTermo || resultados.isFetching) ? <Loader size="xs" /> : null}
+        rightSection={carregando ? <Loader size="xs" aria-label="Buscando clientes" /> : null}
         value={busca}
-        onChange={(e) => setBusca(e.currentTarget.value)}
+        onFocus={() => setListaAberta(true)}
+        onClick={() => setListaAberta(true)}
+        onChange={(e) => {
+          setBusca(e.currentTarget.value);
+          setListaAberta(true);
+        }}
         onKeyDown={(e) => {
-          // Enter escolhe o primeiro resultado.
-          if (e.key === 'Enter' && lista[0]) onChange(lista[0]);
+          if (e.key === 'Escape') setListaAberta(false);
+          if (e.key === 'Enter' && lista[0]) escolher(lista[0]);
         }}
       />
 
-      {pesquisar && resultados.isError && <Erro erro={resultados.error} />}
+      {consultar && resultados.isError && (
+        <Erro erro={resultados.error} tentarNovamente={resultados.refetch} />
+      )}
 
-      {lista.map((c) => (
-        <UnstyledButton key={c.id} onClick={() => onChange(c)}>
-          <Paper withBorder p="xs" px="sm">
-            <Group justify="space-between">
-              <Text fw={500}>{c.nome}</Text>
-              <Text size="sm" c="dimmed">
-                {telefone(c.telefone)}
-              </Text>
-            </Group>
-          </Paper>
-        </UnstyledButton>
-      ))}
+      {lista.length > 0 && (
+        <ScrollArea.Autosize mah={260} offsetScrollbars aria-label="Clientes disponíveis">
+          <Stack gap="xs">
+            {lista.map((c) => (
+              <UnstyledButton
+                key={c.id}
+                onMouseDown={(evento) => evento.preventDefault()}
+                onClick={() => escolher(c)}
+              >
+                <Paper withBorder p="xs" px="sm">
+                  <Group justify="space-between">
+                    <Text fw={500}>{c.nome}</Text>
+                    <Text size="sm" c="dimmed">{telefone(c.telefone)}</Text>
+                  </Group>
+                </Paper>
+              </UnstyledButton>
+            ))}
+          </Stack>
+        </ScrollArea.Autosize>
+      )}
 
-      {pesquisar && !resultados.isFetching && resultados.data && !lista.length && (
-        <Text size="sm" c="dimmed">
-          Nenhum cliente encontrado para "{termo}".
+      {semResultados && (
+        <Text size="sm" c="dimmed" role="status">
+          {termo ? `Nenhum cliente encontrado para "${termo}".` : 'Nenhum cliente cadastrado.'}
         </Text>
       )}
 
       <Group>
         <Button
-          variant={pesquisar && resultados.data && !lista.length ? 'filled' : 'subtle'}
+          variant={semResultados ? 'filled' : 'subtle'}
           leftSection={<IconUserPlus size={16} />}
           onClick={() => setCadastrando(true)}
         >
